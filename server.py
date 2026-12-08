@@ -81,24 +81,53 @@ def effort_kwargs(effort):
     return {"enable_thinking": False} if effort == "off" else {"reasoning_effort": effort}
 
 
-def qwen(messages, effort="low", max_tokens=2048, timeout=600):
-    body = {"model": MODEL, "messages": messages, "max_tokens": max_tokens,
-            "chat_template_kwargs": effort_kwargs(effort)}
+def qwen(messages, effort="low", max_tokens=2048, timeout=600, attempts=2):
+    """Call Qwen; retry once if the stream is cut off before the model finishes."""
+    for attempt in range(attempts):
+        try:
+            return _qwen_once(messages, effort, max_tokens, timeout)
+        except ApiError as e:
+            if not getattr(e, "incomplete", False) or attempt == attempts - 1:
+                raise
+            print(f"{time.strftime('%H:%M:%S')} upstream stream cut off, retrying", file=sys.stderr, flush=True)
+
+
+def _qwen_once(messages, effort, max_tokens, timeout):
+    # Streamed so bytes keep flowing: proxies such as Cloudflare drop requests idle for ~100 s (HTTP 524).
+    body = {"model": MODEL, "messages": messages, "max_tokens": max_tokens, "stream": True,
+            "stream_options": {"include_usage": True}, "chat_template_kwargs": effort_kwargs(effort)}
     req = urllib.request.Request(QWEN_URL + "/v1/chat/completions", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
     t0 = time.perf_counter()
+    answer, reasoning, finish, usage, timings = [], [], None, {}, {}
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            data = json.loads(r.read())
+            for raw in r:
+                line = raw.decode("utf-8", errors="replace").strip()
+                if not line.startswith("data:") or line == "data: [DONE]":
+                    continue
+                chunk = json.loads(line[5:])
+                if chunk.get("error"):
+                    raise ApiError(502, f"Qwen upstream error: {str(chunk['error'])[:300]}")
+                usage = chunk.get("usage") or usage
+                timings = chunk.get("timings") or timings
+                for ch in chunk.get("choices") or []:
+                    d = ch.get("delta") or {}
+                    answer.append(d.get("content") or "")
+                    reasoning.append(d.get("reasoning_content") or "")
+                    finish = ch.get("finish_reason") or finish
     except urllib.error.HTTPError as e:
         raise ApiError(502, f"Qwen upstream HTTP {e.code}: {e.read().decode(errors='replace')[:300]}")
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
         raise ApiError(504, f"Qwen upstream unreachable: {e}")
-    ch = data["choices"][0]; msg = ch["message"]; u = data.get("usage", {})
-    return {"answer": (msg.get("content") or "").strip(), "reasoning": msg.get("reasoning_content") or "",
-            "finish_reason": ch.get("finish_reason"), "prompt_tokens": u.get("prompt_tokens"),
-            "completion_tokens": u.get("completion_tokens"), "latency_s": round(time.perf_counter() - t0, 2),
-            "tokens_per_s": round(data.get("timings", {}).get("predicted_per_second", 0), 1)}
+    if finish is None:
+        err = ApiError(502, "Qwen stream ended before the model finished (connection dropped); please retry")
+        err.incomplete = True
+        raise err
+    return {"answer": "".join(answer).strip(), "reasoning": "".join(reasoning), "finish_reason": finish,
+            "prompt_tokens": usage.get("prompt_tokens"), "completion_tokens": usage.get("completion_tokens"),
+            "latency_s": round(time.perf_counter() - t0, 2),
+            "tokens_per_s": round(timings.get("predicted_per_second", 0), 1)}
 
 
 # ---------- media ----------
@@ -215,6 +244,8 @@ def scene_generate(b, base_url):
     html = re.sub(r"^```(?:html)?\s*|\s*```$", "", r.pop("answer").strip())
     if "<html" not in html.lower():
         raise ApiError(502, "model did not return an HTML document")
+    if "</html>" not in html.lower():
+        raise ApiError(502, f"scene HTML is incomplete (finish_reason={r.get('finish_reason')}); please retry")
     sid = uuid.uuid4().hex[:12]
     open(os.path.join(SCENE_DIR, f"{sid}.html"), "w", encoding="utf8").write(html)
     r.pop("reasoning", None)
