@@ -1,0 +1,131 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Qwen4 Reasoning Chat",
+    "version": "1.0.0",
+    "description": "Ask the self-hosted Qwen4 model anything and choose how hard it thinks (off / low / high / xhigh) to compare quality against speed."
+  },
+  "servers": [
+    {
+      "url": "https://REPLACE-WITH-PUBLIC-GATEWAY-URL"
+    }
+  ],
+  "paths": {
+    "/v1/reasoning/chat": {
+      "post": {
+        "operationId": "reasoningChat",
+        "summary": "Chat with adjustable reasoning",
+        "description": "Send a prompt and a reasoning effort; returns the answer, latency and token counts. Optionally returns the model's reasoning text.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "description": "The question or task."
+                  },
+                  "reasoning_effort": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "low",
+                      "high",
+                      "xhigh"
+                    ],
+                    "default": "low",
+                    "description": "How much the model thinks before answering: off (fastest), low, high, xhigh (slowest, most careful)."
+                  },
+                  "include_reasoning": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Also return the model's hidden reasoning text."
+                  },
+                  "system": {
+                    "type": "string",
+                    "description": "Optional system instruction."
+                  }
+                },
+                "required": [
+                  "prompt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "type": "string"
+                    },
+                    "latency_s": {
+                      "type": "number"
+                    },
+                    "prompt_tokens": {
+                      "type": "integer"
+                    },
+                    "completion_tokens": {
+                      "type": "integer"
+                    },
+                    "tokens_per_s": {
+                      "type": "number"
+                    },
+                    "finish_reason": {
+                      "type": "string"
+                    },
+                    "reasoning_effort": {
+                      "type": "string"
+                    },
+                    "reasoning_chars": {
+                      "type": "integer"
+                    },
+                    "reasoning": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      }
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ]
+}

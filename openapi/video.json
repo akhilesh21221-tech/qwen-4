@@ -1,0 +1,137 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Qwen4 Video Analysis",
+    "version": "1.0.0",
+    "description": "Summarise or answer questions about a short video using the self-hosted Qwen4 vision model (frames sampled at up to 2 fps)."
+  },
+  "servers": [
+    {
+      "url": "https://REPLACE-WITH-PUBLIC-GATEWAY-URL"
+    }
+  ],
+  "paths": {
+    "/v1/video/analyze": {
+      "post": {
+        "operationId": "analyzeVideo",
+        "summary": "Analyze a video",
+        "description": "Send a public video URL (MP4/WEBM/MOV, best under 1 minute) and a question; returns a text answer based on sampled frames.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "video_url": {
+                    "type": "string",
+                    "description": "Public http(s) URL of the video file."
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "description": "What to find out, e.g. 'Summarise with timestamps', 'What colour is the car?'."
+                  },
+                  "fps": {
+                    "type": "number",
+                    "default": 2,
+                    "description": "Frames per second to sample (max 4). Lowered automatically for long videos."
+                  },
+                  "max_frames": {
+                    "type": "integer",
+                    "default": 24,
+                    "description": "Maximum frames sent to the model (2-48)."
+                  },
+                  "reasoning_effort": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "low",
+                      "high",
+                      "xhigh"
+                    ],
+                    "default": "off",
+                    "description": "How much the model thinks before answering: off (fastest), low, high, xhigh (slowest, most careful)."
+                  }
+                },
+                "required": [
+                  "video_url",
+                  "prompt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "type": "string"
+                    },
+                    "latency_s": {
+                      "type": "number"
+                    },
+                    "prompt_tokens": {
+                      "type": "integer"
+                    },
+                    "completion_tokens": {
+                      "type": "integer"
+                    },
+                    "tokens_per_s": {
+                      "type": "number"
+                    },
+                    "finish_reason": {
+                      "type": "string"
+                    },
+                    "video_duration_s": {
+                      "type": "number"
+                    },
+                    "frames_sent": {
+                      "type": "integer"
+                    },
+                    "sample_fps": {
+                      "type": "number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      }
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Qwen4 Image Analysis",
+    "version": "1.0.0",
+    "description": "Describe, read text from (OCR), or answer questions about an image using the self-hosted Qwen4 vision model."
+  },
+  "servers": [
+    {
+      "url": "https://REPLACE-WITH-PUBLIC-GATEWAY-URL"
+    }
+  ],
+  "paths": {
+    "/v1/image/analyze": {
+      "post": {
+        "operationId": "analyzeImage",
+        "summary": "Analyze an image",
+        "description": "Send a public image URL (or base64) and an instruction; returns the model's text answer. Example: 'What does this invoice say?' with an image link.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image_url": {
+                    "type": "string",
+                    "description": "Public http(s) URL of a JPEG, PNG, WEBP or GIF image."
+                  },
+                  "image_base64": {
+                    "type": "string",
+                    "description": "Alternative to image_url: base64 image data (optionally a data: URI)."
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "description": "What to do with the image, e.g. 'Describe it', 'Read all text', 'Count the people'."
+                  },
+                  "reasoning_effort": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "low",
+                      "high",
+                      "xhigh"
+                    ],
+                    "default": "low",
+                    "description": "How much the model thinks before answering: off (fastest), low, high, xhigh (slowest, most careful)."
+                  }
+                },
+                "required": [
+                  "prompt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "type": "string"
+                    },
+                    "latency_s": {
+                      "type": "number"
+                    },
+                    "prompt_tokens": {
+                      "type": "integer"
+                    },
+                    "completion_tokens": {
+                      "type": "integer"
+                    },
+                    "tokens_per_s": {
+                      "type": "number"
+                    },
+                    "finish_reason": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      }
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ]
+}

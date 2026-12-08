@@ -1,0 +1,111 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Qwen4 Scene Generator",
+    "version": "1.0.0",
+    "description": "Turn a text description into a live, animated 3D scene (three.js web page) written by the self-hosted Qwen4 model. Returns a link to view it."
+  },
+  "servers": [
+    {
+      "url": "https://REPLACE-WITH-PUBLIC-GATEWAY-URL"
+    }
+  ],
+  "paths": {
+    "/v1/scene/generate": {
+      "post": {
+        "operationId": "generateScene",
+        "summary": "Generate a 3D scene",
+        "description": "Describe a scene; the model writes an animated three.js page and the response contains scene_url to open it. Takes 30-90 seconds.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "description": "Scene description, e.g. 'a low-poly desert at sunset with cacti and an orbiting camera'."
+                  },
+                  "style": {
+                    "type": "string",
+                    "description": "Optional visual style, e.g. 'low-poly', 'neon', 'realistic lighting'."
+                  },
+                  "include_html": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Also return the full HTML source."
+                  }
+                },
+                "required": [
+                  "prompt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "scene_url": {
+                      "type": "string"
+                    },
+                    "scene_id": {
+                      "type": "string"
+                    },
+                    "html_chars": {
+                      "type": "integer"
+                    },
+                    "latency_s": {
+                      "type": "number"
+                    },
+                    "completion_tokens": {
+                      "type": "integer"
+                    },
+                    "html": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key"
+      }
+    }
+  },
+  "security": [
+    {
+      "apiKey": []
+    }
+  ]
+}
