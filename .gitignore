@@ -1,7 +1,3 @@
 .env
 scenes/
-results/
 __pycache__/
-assets/frames/
-assets/frames_move/
-assets/test.mp4
